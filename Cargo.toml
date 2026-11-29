@@ -8,3 +8,11 @@ description = "SigmaOS window-management-library component inspired by Linux Min
 [lib]
 name = "sigmaos_window_management_library"
 path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[[bin]]
+name = "sigmaos-window-rules"
+path = "src/main.rs"

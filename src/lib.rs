@@ -1,62 +1,123 @@
 // SPDX-License-Identifier: Apache-2.0
-//! SigmaOS-window-management-library — SigmaOS window-management-library component inspired by Linux Mint / Omarchy / Arch Linux.
-//!
-//! CLI-style tool: subcommand dispatch with fail-fast unknown-command handling.
-//! Principles: single responsibility, fail-fast, defensive programming,
-//! component isolation, stable API, deterministic tests.
-
+//! SigmaOS-window-management-library — declarative window placement rules.
 #![forbid(unsafe_code)]
 
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::fmt;
-/// Errors for `ToolError` operations. Fail-fast: invalid input is rejected.
+
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ToolError {
-    /// Tool name must not be empty
-    EmptyName,
-    /// Unrecognized subcommand
-    UnknownCommand(String),
-    /// Subcommand requires arguments
-    MissingArgs(String),
+pub enum RuleError {
+    EmptyId,
+    Duplicate(String),
+    NotFound(String),
 }
 
-impl fmt::Display for ToolError {
+impl fmt::Display for RuleError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyName => write!(f, "tool name must not be empty"),
-            Self::UnknownCommand(x) => write!(f, "unrecognized subcommand: {x}"),
-            Self::MissingArgs(x) => write!(f, "subcommand requires arguments: {x}"),
+            Self::EmptyId => write!(f, "rule id must not be empty"),
+            Self::Duplicate(id) => write!(f, "duplicate rule: {id}"),
+            Self::NotFound(id) => write!(f, "rule not found: {id}"),
         }
     }
 }
 
-impl std::error::Error for ToolError {}
+impl std::error::Error for RuleError {}
 
-/// A command-line tool with a small fixed subcommand set.
-#[derive(Debug)]
-pub struct Tool {
-    name: String,
+/// Where a matched window should go.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Placement {
+    pub workspace: Option<u32>,
+    pub floating: Option<bool>,
+    pub layout: Option<String>,
 }
 
-impl Tool {
-    /// Create the tool; fails fast on empty name.
-    pub fn new(name: impl Into<String>) -> Result<Self, ToolError> {
-        let name = name.into();
-        if name.trim().is_empty() { return Err(ToolError::EmptyName); }
-        Ok(Self { name })
+/// A window matching rule: class/title globs -> placement.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WindowRule {
+    pub id: String,
+    /// Substring match on window class (e.g. "firefox").
+    pub class_match: String,
+    /// Optional substring match on title.
+    pub title_match: Option<String>,
+    pub placement: Placement,
+    /// Higher priority wins when multiple rules match.
+    pub priority: i32,
+}
+
+impl WindowRule {
+    pub fn new(id: impl Into<String>, class_match: impl Into<String>) -> Result<Self, RuleError> {
+        let id = id.into();
+        if id.trim().is_empty() {
+            return Err(RuleError::EmptyId);
+        }
+        Ok(Self {
+            id,
+            class_match: class_match.into(),
+            title_match: None,
+            placement: Placement { workspace: None, floating: None, layout: None },
+            priority: 0,
+        })
     }
 
-    /// Tool name.
-    pub fn name(&self) -> &str { &self.name }
-
-    /// Dispatch a subcommand. Supported: `status`, `version`, `help`.
-    /// Commands needing args that get none fail fast.
-    pub fn run(&self, args: &[&str]) -> Result<String, ToolError> {
-        match args.first().copied().unwrap_or("help") {
-            "status" => Ok(format!("{}: ready", self.name)),
-            "version" => Ok(format!("{}: 0.1.0", self.name)),
-            "help" => Ok(format!("{}: commands: status, version, help", self.name)),
-            other => Err(ToolError::UnknownCommand(other.to_string())),
+    /// Does this rule match a window with the given class/title?
+    pub fn matches(&self, class: &str, title: &str) -> bool {
+        if !class.to_lowercase().contains(&self.class_match.to_lowercase()) {
+            return false;
         }
+        match &self.title_match {
+            Some(t) => title.to_lowercase().contains(&t.to_lowercase()),
+            None => true,
+        }
+    }
+}
+
+/// Ordered rule engine: first match by descending priority wins.
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+pub struct RuleEngine {
+    rules: BTreeMap<String, WindowRule>,
+}
+
+impl RuleEngine {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn add(&mut self, rule: WindowRule) -> Result<(), RuleError> {
+        if self.rules.contains_key(&rule.id) {
+            return Err(RuleError::Duplicate(rule.id));
+        }
+        self.rules.insert(rule.id.clone(), rule);
+        Ok(())
+    }
+
+    pub fn get(&self, id: &str) -> Result<&WindowRule, RuleError> {
+        self.rules.get(id).ok_or_else(|| RuleError::NotFound(id.to_string()))
+    }
+
+    pub fn remove(&mut self, id: &str) -> Result<WindowRule, RuleError> {
+        self.rules.remove(id).ok_or_else(|| RuleError::NotFound(id.to_string()))
+    }
+
+    /// Best matching rule for a window, or None.
+    pub fn match_window(&self, class: &str, title: &str) -> Option<&WindowRule> {
+        self.rules
+            .values()
+            .filter(|r| r.matches(class, title))
+            .max_by_key(|r| r.priority)
+    }
+
+    pub fn ids(&self) -> Vec<&str> {
+        self.rules.keys().map(String::as_str).collect()
+    }
+
+    pub fn to_json(&self) -> Result<String, serde_json::Error> {
+        serde_json::to_string_pretty(self)
+    }
+
+    pub fn from_json(text: &str) -> Result<Self, serde_json::Error> {
+        serde_json::from_str(text)
     }
 }
 
@@ -65,40 +126,51 @@ mod tests {
     use super::*;
 
     #[test]
-    fn status_and_version() {
-        let t = Tool::new("demo").unwrap();
-        assert_eq!(t.run(&["status"]).unwrap(), "demo: ready");
-        assert!(t.run(&["version"]).unwrap().contains("0.1.0"));
+    fn test_match_by_class_aaa() {
+        let mut e = RuleEngine::new();
+        let mut r = WindowRule::new("firefox-ws2", "firefox").unwrap();
+        r.placement.workspace = Some(2);
+        e.add(r).unwrap();
+        let m = e.match_window("firefox", "GitHub").unwrap();
+        assert_eq!(m.id, "firefox-ws2");
+        assert_eq!(m.placement.workspace, Some(2));
     }
 
     #[test]
-    fn no_args_shows_help() {
-        let t = Tool::new("demo").unwrap();
-        assert!(t.run(&[]).unwrap().contains("commands"));
+    fn test_title_match_aaa() {
+        let mut e = RuleEngine::new();
+        let mut r = WindowRule::new("docs", "libreoffice").unwrap();
+        r.title_match = Some("untitled".into());
+        e.add(r).unwrap();
+        assert!(e.match_window("libreoffice", "Untitled 1").is_some());
+        assert!(e.match_window("libreoffice", "budget.ods").is_none());
     }
 
     #[test]
-    fn unknown_command_fails() {
-        let t = Tool::new("demo").unwrap();
-        assert!(matches!(t.run(&["bogus"]), Err(ToolError::UnknownCommand(_))));
+    fn test_priority_wins_aaa() {
+        let mut e = RuleEngine::new();
+        let low = WindowRule::new("low", "term").unwrap();
+        let mut high = WindowRule::new("high", "terminal").unwrap();
+        high.priority = 10;
+        high.placement.floating = Some(true);
+        e.add(low).unwrap();
+        e.add(high).unwrap();
+        let m = e.match_window("xfce4-terminal", "bash").unwrap();
+        assert_eq!(m.id, "high");
     }
 
     #[test]
-    fn empty_name_fails() {
-        assert!(Tool::new(" ").is_err());
+    fn test_no_match_aaa() {
+        let e = RuleEngine::new();
+        assert!(e.match_window("firefox", "x").is_none());
     }
 
-}
-
-/// Backwards-compatible component handle (kept for existing callers/tests).
-#[derive(Debug, Default)]
-pub struct Component {
-    name: &'static str,
-}
-
-impl Component {
-    /// Create the component handle.
-    pub fn new() -> Self {
-        Self { name: "SigmaOS Component" }
+    #[test]
+    fn test_duplicate_and_notfound_aaa() {
+        let mut e = RuleEngine::new();
+        let r = WindowRule::new("a", "x").unwrap();
+        e.add(r.clone()).unwrap();
+        assert_eq!(e.add(r).unwrap_err(), RuleError::Duplicate("a".into()));
+        assert_eq!(e.remove("zzz").unwrap_err(), RuleError::NotFound("zzz".into()));
     }
 }
