@@ -56,14 +56,21 @@ impl WindowRule {
             id,
             class_match: class_match.into(),
             title_match: None,
-            placement: Placement { workspace: None, floating: None, layout: None },
+            placement: Placement {
+                workspace: None,
+                floating: None,
+                layout: None,
+            },
             priority: 0,
         })
     }
 
     /// Does this rule match a window with the given class/title?
     pub fn matches(&self, class: &str, title: &str) -> bool {
-        if !class.to_lowercase().contains(&self.class_match.to_lowercase()) {
+        if !class
+            .to_lowercase()
+            .contains(&self.class_match.to_lowercase())
+        {
             return false;
         }
         match &self.title_match {
@@ -93,11 +100,15 @@ impl RuleEngine {
     }
 
     pub fn get(&self, id: &str) -> Result<&WindowRule, RuleError> {
-        self.rules.get(id).ok_or_else(|| RuleError::NotFound(id.to_string()))
+        self.rules
+            .get(id)
+            .ok_or_else(|| RuleError::NotFound(id.to_string()))
     }
 
     pub fn remove(&mut self, id: &str) -> Result<WindowRule, RuleError> {
-        self.rules.remove(id).ok_or_else(|| RuleError::NotFound(id.to_string()))
+        self.rules
+            .remove(id)
+            .ok_or_else(|| RuleError::NotFound(id.to_string()))
     }
 
     /// Best matching rule for a window, or None.
@@ -171,6 +182,9 @@ mod tests {
         let r = WindowRule::new("a", "x").unwrap();
         e.add(r.clone()).unwrap();
         assert_eq!(e.add(r).unwrap_err(), RuleError::Duplicate("a".into()));
-        assert_eq!(e.remove("zzz").unwrap_err(), RuleError::NotFound("zzz".into()));
+        assert_eq!(
+            e.remove("zzz").unwrap_err(),
+            RuleError::NotFound("zzz".into())
+        );
     }
 }

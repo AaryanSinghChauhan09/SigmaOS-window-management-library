@@ -13,7 +13,9 @@ fn state_path() -> PathBuf {
     let base = env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            let mut p = env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"));
+            let mut p = env::var_os("HOME")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from("/tmp"));
             p.push(".local/state");
             p
         });
@@ -62,7 +64,9 @@ fn main() {
         match args[0].as_str() {
             "add" => {
                 if args.len() < 3 {
-                    return Err("usage: sigmaos-window-rules add <id> <class-match> [options]".into());
+                    return Err(
+                        "usage: sigmaos-window-rules add <id> <class-match> [options]".into(),
+                    );
                 }
                 let mut rule = WindowRule::new(&args[1], &args[2]).map_err(|e| e.to_string())?;
                 let mut i = 3;
@@ -89,7 +93,9 @@ fn main() {
                             i += 2;
                         }
                         "--priority" if i + 1 < args.len() => {
-                            rule.priority = args[i + 1].parse::<i32>().map_err(|_| "bad priority".to_string())?;
+                            rule.priority = args[i + 1]
+                                .parse::<i32>()
+                                .map_err(|_| "bad priority".to_string())?;
                             i += 2;
                         }
                         other => return Err(format!("unknown flag: {other}")),
@@ -115,15 +121,25 @@ fn main() {
                     let r = e.get(id).map_err(|e| e.to_string())?;
                     let p: Vec<String> = [
                         r.placement.workspace.map(|w| format!("ws{w}")),
-                        r.placement.floating.map(|f| if f { "float".into() } else { "tile".into() }),
+                        r.placement
+                            .floating
+                            .map(|f| if f { "float".into() } else { "tile".into() }),
                         r.placement.layout.clone(),
                     ]
                     .into_iter()
                     .flatten()
                     .collect();
-                    println!("{} class={}{} prio={} {}", id, r.class_match,
-                        r.title_match.as_deref().map(|t| format!(" title~{t}")).unwrap_or_default(),
-                        r.priority, p.join(" "));
+                    println!(
+                        "{} class={}{} prio={} {}",
+                        id,
+                        r.class_match,
+                        r.title_match
+                            .as_deref()
+                            .map(|t| format!(" title~{t}"))
+                            .unwrap_or_default(),
+                        r.priority,
+                        p.join(" ")
+                    );
                 }
                 if e.ids().is_empty() {
                     println!("(no rules)");
@@ -136,11 +152,16 @@ fn main() {
                 let r = load().get(&args[1]).map_err(|e| e.to_string())?.clone();
                 println!("id: {}", r.id);
                 println!("class_match: {}", r.class_match);
-                println!("title_match: {}", r.title_match.as_deref().unwrap_or("(none)"));
+                println!(
+                    "title_match: {}",
+                    r.title_match.as_deref().unwrap_or("(none)")
+                );
                 println!("priority: {}", r.priority);
                 let p = &r.placement;
-                println!("placement: workspace={:?} floating={:?} layout={:?}",
-                    p.workspace, p.floating, p.layout);
+                println!(
+                    "placement: workspace={:?} floating={:?} layout={:?}",
+                    p.workspace, p.floating, p.layout
+                );
             }
             "match" => {
                 if args.len() < 2 {
