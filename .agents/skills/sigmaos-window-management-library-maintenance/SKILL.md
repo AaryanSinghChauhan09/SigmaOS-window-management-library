@@ -1,6 +1,6 @@
 ---
 name: sigmaos-window-management-library-maintenance
-description: Maintain SigmaOS-window-management-library (system): Compositor / window-manager library
+description: "Maintain SigmaOS-window-management-library (system): Compositor / window-manager library"
 ---
 
 # SigmaOS-window-management-library Maintenance & Parity Skill
