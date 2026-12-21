@@ -4,7 +4,7 @@ Compositor / window-manager library
 
 ## Overview
 
-`SigmaOS-window-management-library` is a SigmaOS component repository. It follows the fleet-wide
+`SigmaOS-window-management-library` — Compositor / window-manager library. It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, AAA-tested code, and SigmaOS identity only.
 
