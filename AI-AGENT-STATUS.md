@@ -20,7 +20,7 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 - **Unpushed commits:** 0
 - **Registry:** declared in COMPONENTS.toml
 - **Interconnect:** `tools-sigmaos.sh` present
-- **Provides:** `window-management-library`, `tiling-layout-engine`, `window-decorations`
+- **Provides:** window-management-library, tiling-layout-engine, window-decorations
 - **Depends on:** SigmaOS-system
 
 ## What's next
