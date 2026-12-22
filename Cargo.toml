@@ -3,7 +3,7 @@ name = "sigmaos_window_management_library"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "SigmaOS window-management-library component inspired by Linux Mint / SigmaOS / Arch Linux."
+description = "Compositor / window-manager library"
 
 [lib]
 name = "sigmaos_window_management_library"
