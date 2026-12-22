@@ -4,7 +4,7 @@ Compositor / window-manager library
 
 ## Component contract
 
-- **Provides:** window-management-library, tiling-layout-engine, window-decorations
+- **Provides:** `window-management-library`, `tiling-layout-engine`, `window-decorations`
 - **Depends on:** SigmaOS-system
 - **Maturity:** Implemented
 - **Language:** rust
